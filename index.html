@@ -88,12 +88,13 @@ body.watch #peers{display:grid;gap:28px}
 <h1 id="title" contenteditable="true" spellcheck="false">What motivates you to learn in a professional setting?</h1>
 <div class="bar">
  <input type="text" id="who" placeholder="Your name or initials (optional)" maxlength="40" aria-label="Your name or initials">
- <button class="pri" id="copy">Copy ranking</button>
+ <button class="pri" id="submit">Submit ranking</button>
+ <button id="copy">Copy ranking</button>
  <button id="add">Add card</button>
  <button id="reset">Start over</button>
 </div>
 </div>
-<p class="lead">Rank your motivations for learning: drag cards from the right into the rows, row 1 is what motivates you most. Several cards in one row are a tie. Cards that don't feel like you go in Discard. Your card moves are recorded for this research.</p>
+<p class="lead">Rank your motivations for learning: drag cards from the right into the rows, row 1 is what motivates you most. Several cards in one row are a tie. Cards that don't feel like you go in Discard. When you are done, add your name and press Submit ranking. Your card moves are recorded for this research.</p>
 <div class="wrap">
  <main>
   <h2>Ranking</h2>
@@ -117,7 +118,7 @@ body.watch #peers{display:grid;gap:28px}
  </aside>
 </div>
 </div>
-<p class="note" style="text-align:center;padding-bottom:16px">Version 10 Dec, live 2</p>
+<p class="note" style="text-align:center;padding-bottom:16px">Version 10 Dec, submit 1</p>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script>
@@ -173,13 +174,25 @@ let armed=false;
 $("reset").addEventListener("click",e=>{
  if(!armed){armed=true;e.target.textContent="Tap again to start over";setTimeout(()=>{armed=false;e.target.textContent="Start over"},2500);return}
  armed=false;e.target.textContent="Start over";const t=st.title;st=fresh();st.title=t;st.who=whoEl.value;render();save();logMove("start over",null,null,null);toast("All cards back to the start")});
-$("copy").addEventListener("click",async()=>{
+function rankText(){
  const who=whoEl.value.trim();const L=rankLines();
  let txt=(who?who+" — ":"")+titleEl.textContent.trim()+"\n";
  txt+=L.length?L.map(l=>`${l.r}. ${l.cards.join(" = ")}${l.cards.length>1?" (tie)":""}`).join("\n"):"(nothing ranked yet)";
  if(st.z.bin.length)txt+="\nDiscarded: "+st.z.bin.map(id=>st.t[id]).join("; ");
  if(st.z.pool.length)txt+="\nNot placed: "+st.z.pool.map(id=>st.t[id]).join("; ");
- try{await navigator.clipboard.writeText(txt);toast("Ranking copied")}catch(e){toast("Copy was blocked by the browser")}});
+ return txt}
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(rankText());toast("Ranking copied")}catch(e){toast("Copy was blocked by the browser")}});
+const SEND_TO="nadine.eder@forward-college.eu";
+$("submit").addEventListener("click",async e=>{
+ const b=e.target,who=whoEl.value.trim();
+ if(!who){toast("Please add your name first");whoEl.focus();return}
+ if(!rankLines().length){toast("Place at least one card first");return}
+ b.disabled=true;b.textContent="Sending…";
+ try{const r=await fetch("https://formsubmit.co/ajax/"+SEND_TO,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({_subject:"Card ranking: "+who,_template:"box",_captcha:"false",Name:who,Ranking:rankText(),Sent:new Date().toLocaleString()})});
+  const j=await r.json().catch(()=>({}));
+  if(r.ok&&String(j.success)==="true"){logMove("submit",null,null,null);b.textContent="Submitted ✓";toast("Thank you, your ranking was sent");setTimeout(()=>{b.disabled=false;b.textContent="Submit ranking"},4000);return}
+  throw new Error(j.message||r.status)}
+ catch(err){b.disabled=false;b.textContent="Submit ranking";toast("Could not send. Please use Copy ranking and paste it in the chat")}});
 whoEl.addEventListener("input",save);titleEl.addEventListener("input",save);
 titleEl.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();titleEl.blur()}});
 render();
