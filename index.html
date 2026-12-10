@@ -117,14 +117,14 @@ body.watch #peers{display:grid;gap:28px}
  </aside>
 </div>
 </div>
-<p class="note" style="text-align:center;padding-bottom:16px">Version 10 Dec, live</p>
+<p class="note" style="text-align:center;padding-bottom:16px">Version 10 Dec, live 2</p>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script>
 {
 const START=["Feeling more confident","Doing my current job better","Personal growth","Because it's required","Curiosity about the topic","Mastering a skill","Learning together with others","Staying relevant in my job","Gaining a qualification or a certificate","Promotion or career progression"];
 const SB_URL="https://ghiabcuyowzveuzkdxil.supabase.co",SB_KEY="sb_publishable_L2_Zpi9mr0CH4LrFiTviXw_WeDBJCBF";
-const WATCH=location.hash==="#watch";addEventListener("hashchange",()=>location.reload());
+const WATCH=location.hash.startsWith("#watch");const WCODE=(location.hash.split("=")[1]||"").replace(/[^a-z0-9]/g,"");addEventListener("hashchange",()=>location.reload());
 if(WATCH)document.body.classList.add("watch");
 const NROWS=10,KEY="cardrank.v2",T0="What motivates you to learn in a professional setting?";
 const ZONES=["pool",...Array.from({length:NROWS},(_,i)=>"r"+(i+1)),"bin"];
@@ -151,7 +151,7 @@ function flushLog(){if(!dbc||!logQ.length)return;const rows=logQ.splice(0,logQ.l
 function rankLines(){const out=[];let any=false;for(let i=1;i<=NROWS;i++){const ids=st.z["r"+i];if(ids.length){any=true;out.push({r:i,cards:ids.map(id=>st.t[id])})}}return out}
 function save(){st.title=titleEl.textContent.trim()||T0;st.who=whoEl.value;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}share()}
 function share(){if(!room)return;const cut=s=>String(s).slice(0,80);
- room.presence({board:{who:cut(whoEl.value.trim()),rows:rankLines().map(l=>({r:l.r,c:l.cards.map(cut)})),bin:st.z.bin.map(id=>cut(st.t[id])),pool:st.z.pool.map(id=>cut(st.t[id])),left:st.z.pool.length}}).catch(()=>{})}
+ room.presence({board:{sid:SID,who:cut(whoEl.value.trim()),rows:rankLines().map(l=>({r:l.r,c:l.cards.map(cut)})),bin:st.z.bin.map(id=>cut(st.t[id])),pool:st.z.pool.map(id=>cut(st.t[id])),left:st.z.pool.length}}).catch(()=>{})}
 function readDom(){ZONES.forEach(k=>{st.z[k]=[...zoneEl(k).children].map(c=>c.dataset.id).filter(Boolean)});save()}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1800)}
 function moveTo(id,k){const fr=ZONES.find(z=>st.z[z].includes(id));ZONES.forEach(z=>st.z[z]=st.z[z].filter(x=>x!==id));st.z[k].push(id);render();save();logMove("move",id,fr,k);const el=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);if(el)el.focus()}
@@ -187,6 +187,10 @@ if(window.Sortable)ZONES.forEach(k=>Sortable.create(zoneEl(k),{group:"cards",ani
 const peersEl=$("peers"),dot=$("dot"),sub=$("livesub");
 const OFF="Live sync isn't available in this view. In a call, share your screen so others can watch you rank.";
 let showPeers=true;
+let livePs=[],dbPs=[];
+function mergeDraw(){const seen=new Set(livePs.map(p=>p.presence.board.sid).filter(Boolean));drawPeers(livePs.concat(dbPs.filter(p=>!seen.has(p.presence.board.sid))))}
+function fromSnap(row){const b=row.board||{},rows=[];for(let i=1;i<=NROWS;i++){const c=b["row "+i];if(Array.isArray(c)&&c.length)rows.push({r:i,c})}const pool=Array.isArray(b["to place"])?b["to place"]:[];
+ return{presence:{board:{sid:row.session,who:row.who||"",rows,pool,bin:Array.isArray(b.discard)?b.discard:[],left:pool.length,at:row.created_at}},sameTab:false,kind:"viewer",guest:false}}
 function drawPeers(ps){
  if(!showPeers)return;
  const others=ps.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.board);
@@ -197,7 +201,7 @@ function drawPeers(ps){
   if(WATCH){const cards=a=>(Array.isArray(a)?a:[]).slice(0,20).map(t=>`<div class="card"><span class="txt">${esc(t)}</span></div>`).join("");
    const byRow={};rows.forEach(x=>{byRow[x.r]=x.c});
    const rowsH=Array.from({length:NROWS},(_,i)=>`<div class="row"><div class="num">${i+1}</div><div class="zone">${cards(byRow[i+1])}</div></div>`).join("");
-   return `<div class="peer rep"><b>${esc(name)}</b><div class="wrap"><div><h2>Ranking</h2><div class="rows">${rowsH}</div></div><div class="side"><section><h2>Cards to place</h2><div class="zone pool">${cards(b.pool)}</div></section><section><h2>Discard</h2><div class="zone bin">${cards(bin)}</div></section></div></div></div>`}
+   const at=b.at?new Date(b.at):null;return `<div class="peer rep"><b>${esc(name)}${at&&!isNaN(at)?` <span class="sub">· last move ${esc(at.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))}</span>`:""}</b><div class="wrap"><div><h2>Ranking</h2><div class="rows">${rowsH}</div></div><div class="side"><section><h2>Cards to place</h2><div class="zone pool">${cards(b.pool)}</div></section><section><h2>Discard</h2><div class="zone bin">${cards(bin)}</div></section></div></div></div>`}
   const chips=a=>(Array.isArray(a)?a:[]).slice(0,12).map(t=>`<span class="chip">${esc(t)}</span>`).join("");
   return `<div class="peer"><b>${esc(name)}${p.guest?" (guest)":""}</b>${rows.length?rows.map(r=>`<div class="prow"><span class="r">${esc(r.r)}</span><div class="chips">${chips(r.c)}</div></div>`).join(""):"<p>Nothing ranked yet</p>"}${bin.length?`<div class="prow"><span class="r x">✕</span><div class="chips bin2">${chips(bin)}</div></div>`:""}${b.left?`<p class="sub">${esc(b.left)} still to place</p>`:""}</div>`}).join("");
 }
@@ -218,8 +222,9 @@ else if(SB_URL&&SB_KEY){
   const ch=cli.channel("cardrank-main",{config:{presence:{key:me}}});
   let last=null,timer=null;
   const adapter={presence(p){last=p.board;if(!timer)timer=setTimeout(()=>{timer=null;ch.track({board:last}).catch(()=>{})},250);return Promise.resolve()}};
-  const draw=()=>{const st2=ch.presenceState(),ps=[];for(const k in st2){if(k===me||!Array.isArray(st2[k]))continue;const m=st2[k][st2[k].length-1];if(m&&m.board)ps.push({presence:{board:m.board},sameTab:false,kind:"viewer",guest:false})}drawPeers(ps)};
+  const draw=()=>{const st2=ch.presenceState(),ps=livePs=[];for(const k in st2){if(k===me||!Array.isArray(st2[k]))continue;const m=st2[k][st2[k].length-1];if(m&&m.board)ps.push({presence:{board:m.board},sameTab:false,kind:"viewer",guest:false})}mergeDraw()};
   ch.on("presence",{event:"sync"},draw);
+  if(WATCH&&WCODE){const poll=()=>cli.rpc("latest_boards",{code:WCODE}).then(({data,error})=>{if(error){console.warn(error.message);return}dbPs=(data||[]).map(fromSnap);mergeDraw();if(!dot.classList.contains("on")&&dbPs.length)sub.textContent="Showing saved moves (refreshes every 2 seconds)."}).catch(()=>{});poll();setInterval(poll,2000)}
   ch.subscribe(status=>{
    if(status==="SUBSCRIBED"){dot.classList.add("on");if(WATCH){draw()}else{room=adapter;share();draw()}}
    else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){dot.classList.remove("on");sub.textContent="Live connection lost. Reload the page to reconnect."}});
