@@ -118,7 +118,7 @@ body.watch #peers{display:grid;gap:28px}
  </aside>
 </div>
 </div>
-<p class="note" style="text-align:center;padding-bottom:16px">Version 10 Dec, submit 2</p>
+<p class="note" style="text-align:center;padding-bottom:16px">Version 10 Dec, submit 3</p>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script>
@@ -182,7 +182,7 @@ function rankText(){
  if(st.z.pool.length)txt+="\nNot placed: "+st.z.pool.map(id=>st.t[id]).join("; ");
  return txt}
 $("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(rankText());toast("Ranking copied")}catch(e){toast("Copy was blocked by the browser")}});
-const SEND_TO="max.hengl@forward-college.eu";
+const SEND_TO="nadine.eder@forward-college.eu";
 $("submit").addEventListener("click",async e=>{
  const b=e.target,who=whoEl.value.trim();
  if(!who){toast("Please add your name first");whoEl.focus();return}
