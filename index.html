@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card ranking</title>
+<meta name="claude:search" content="A card-ranking board for motivations for learning at work: paper-like cards start in a pool and are dragged into numbered rows, where several cards can share a row to tie, or into a discard area for cards that do not fit. Cards can be edited or added and the final ranking copied as text. People in the same room see each other's boards update live. Similar to a tier list or card sort.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm and quiet, a reflective exercise, not a game.
+   IDEA: paper cards laid out on a soft linen table, sorted into numbered rows.
+   PICTURE: the board itself: ranking rows left, cards to place and discard right.
+   COLOUR and TYPE: warm off-white ground, white cards, soft charcoal ink, one sage accent for growth and learning, muted clay for discard; Nunito throughout.
+   LAYOUT: compact header, ranking left, cards right, one screen on a laptop; cards first on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#1b1d1e);--zone:light-dark(#ebe9e3,#242729);--slip:light-dark(#ffffff,#2c3032);--ink:light-dark(#2e3134,#e6e5e1);--mute:light-dark(#7a7c7f,#9a9c9e);--line:light-dark(#e0ded7,#3a3e41);--acc:light-dark(#4b7f73,#93c4b7);--bin:light-dark(#b07466,#d9a194);--shadow:light-dark(rgba(40,40,35,.07),rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(14px,2vw,28px) max(3vw,14px);max-width:1340px;margin:0 auto}
+h1{font:700 clamp(24px,2.8vw,32px)/1.15 Nunito,system-ui,sans-serif;letter-spacing:-.01em;margin:0;text-wrap:balance;outline:none}
+h1:focus{background:var(--slip);border-radius:6px}
+.top{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.lead{margin:0 0 12px;color:var(--mute);font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+input[type=text]{font:16px Nunito,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--slip);color:var(--ink);min-height:44px;flex:1 1 220px;max-width:320px}
+button{font:600 15px Nunito,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--slip);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+:root[data-theme=dark] button.pri{color:#1b1d1e}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{color:#1b1d1e}}
+button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:880px){.wrap{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
+@media(max-width:879px){.side{order:-1}}
+h2{font:600 14px Nunito,sans-serif;margin:0 0 6px}
+.zone{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;min-height:100px;padding:8px;border-radius:14px;background:var(--zone)}
+.pool{min-height:120px}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:stretch;gap:8px}
+.num{display:grid;place-items:center;font:700 18px Nunito,sans-serif;color:var(--acc)}
+.row .zone{min-height:56px;padding:4px}
+.row .zone:empty::after{content:"Drop here";align-self:center;color:var(--mute);font-size:14px;padding-left:6px}
+.tie{font-size:12px;color:var(--mute);align-self:flex-end;margin-left:auto}
+.bin{background:transparent;border:1.5px dashed var(--bin);min-height:100px}
+.bin .card{opacity:.6}
+.bin:empty::after{content:"Drag here the cards that don't feel like you";color:var(--bin);font-size:14px;align-self:center;padding:6px}
+.card{position:relative;width:128px;min-height:84px;padding:14px 10px 10px;background:var(--slip);display:grid;place-items:center;text-align:center;cursor:grab;touch-action:none;user-select:none;
+ border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px var(--shadow),0 2px 8px var(--shadow);transition:box-shadow .15s;}
+.row .card{width:116px;min-height:48px;padding:7px 8px 5px}
+.txt{font:600 15px/1.3 Nunito,system-ui,sans-serif;overflow-wrap:anywhere}
+.row .txt{font-size:14px}
+.txt[contenteditable=true]{outline:2px dashed var(--acc);outline-offset:3px;cursor:text;user-select:text}
+.ed{position:absolute;top:2px;right:2px;width:32px;height:32px;min-height:0;padding:0;border:0;background:transparent;color:var(--mute);font-size:15px;opacity:.55}
+.card:hover .ed,.ed:focus-visible{opacity:1}
+.ghost{opacity:.35}.card:hover{box-shadow:0 2px 4px var(--shadow),0 6px 14px var(--shadow)}.chosen{cursor:grabbing}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.side>section{margin-bottom:16px}
+.sub{font-size:14px;color:var(--mute);margin:0 0 10px}
+.peer{background:var(--slip);border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:14px}
+.peer b{display:block;margin-bottom:4px}
+.peer p{margin:2px 0;font:400 15px/1.4 Nunito,sans-serif}
+.peer .r{color:var(--acc);font:600 13px Nunito,sans-serif;margin-right:6px}
+.peer .x{color:var(--bin)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:6px}
+.dot.on{background:var(--acc)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast,.card{transition:none}}
+@media(max-width:600px){.card{width:calc(50% - 4px)}.row .card{width:calc(50% - 3px)}.row{grid-template-columns:34px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="band">
+<div class="top">
+<h1 id="title" contenteditable="true" spellcheck="false">What motivates you to learn in a professional setting?</h1>
+<div class="bar">
+ <input type="text" id="who" placeholder="Your name or initials (optional)" maxlength="40" aria-label="Your name or initials">
+ <button class="pri" id="copy">Copy ranking</button>
+ <button id="add">Add card</button>
+ <button id="reset">Start over</button>
+</div>
+</div>
+<p class="lead">Rank your motivations for learning: drag cards from the right into the rows, row 1 is what motivates you most. Several cards in one row are a tie. Cards that don't feel like you go in Discard.</p>
+<div class="wrap">
+ <main>
+  <h2>Ranking</h2>
+  <div class="rows" id="rows"></div>
+  <p class="note">Keyboard: focus a card, then press 1–9 or 0 (row 10) to place it, D to discard, P to send it back to the cards to place.</p>
+ </main>
+ <aside class="side">
+  <section>
+   <h2>Cards to place</h2>
+   <div class="zone pool" id="pool" data-z="pool" aria-label="Cards to place"></div>
+  </section>
+  <section>
+   <h2>Discard</h2>
+   <div class="zone bin" id="bin" data-z="bin" aria-label="Discard area"></div>
+  </section>
+  <section id="live" hidden>
+   <h2><span class="dot" id="dot"></span>Live boards</h2>
+   <p class="sub" id="livesub">Connecting…</p>
+   <div id="peers"></div>
+  </section>
+ </aside>
+</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script>
+{
+const START=["Feeling more confident","Doing my current job better","Personal growth","Because it's required","Curiosity about the topic","Mastering a skill","Learning together with others","Staying relevant in my job","Gaining a qualification or a certificate","Promotion or career progression"];
+const NROWS=10,KEY="cardrank.v2",T0="What motivates you to learn in a professional setting?";
+const ZONES=["pool",...Array.from({length:NROWS},(_,i)=>"r"+(i+1)),"bin"];
+function fresh(){const t={},z={};ZONES.forEach(k=>z[k]=[]);START.forEach((s,i)=>{t["c"+i]=s;z.pool.push("c"+i)});return{t,z,title:T0,who:""}}
+let st=fresh();
+try{
+ const s=JSON.parse(localStorage.getItem(KEY)||"null");
+ if(s&&s.t&&s.z){if(!s.title||s.title==="Rank the cards")s.title=T0;ZONES.forEach(k=>{if(!Array.isArray(s.z[k]))s.z[k]=[]});st=s}
+ else{const o=JSON.parse(localStorage.getItem("cardrank.v1")||"null");if(o&&Array.isArray(o.cards)){st=fresh();st.t={};st.z.pool=[];o.cards.forEach(c=>{st.t[c.id]=c.t;st.z.pool.push(c.id)})}}
+}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rowsEl=$("rows"),titleEl=$("title"),whoEl=$("who");
+titleEl.textContent=st.title;whoEl.value=st.who||"";
+rowsEl.innerHTML=Array.from({length:NROWS},(_,i)=>`<div class="row"><div class="num">${i+1}</div><div class="zone" data-z="r${i+1}" aria-label="Row ${i+1}"></div></div>`).join("");
+const zoneEl=k=>document.querySelector(`[data-z="${k}"]`);
+const cardHtml=id=>`<div class="card" tabindex="0" data-id="${esc(id)}"><button class="ed" aria-label="Edit card">✎</button><span class="txt">${esc(st.t[id])}</span></div>`;
+function render(){ZONES.forEach(k=>{zoneEl(k).innerHTML=st.z[k].filter(id=>id in st.t).map(cardHtml).join("")})}
+let room=null;
+function rankLines(){const out=[];let any=false;for(let i=1;i<=NROWS;i++){const ids=st.z["r"+i];if(ids.length){any=true;out.push({r:i,cards:ids.map(id=>st.t[id])})}}return out}
+function save(){st.title=titleEl.textContent.trim()||T0;st.who=whoEl.value;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}share()}
+function share(){if(!room)return;const cut=s=>String(s).slice(0,80);
+ room.presence({board:{who:cut(whoEl.value.trim()),rows:rankLines().map(l=>({r:l.r,c:l.cards.map(cut)})),bin:st.z.bin.map(id=>cut(st.t[id])),left:st.z.pool.length}}).catch(()=>{})}
+function readDom(){ZONES.forEach(k=>{st.z[k]=[...zoneEl(k).children].map(c=>c.dataset.id).filter(Boolean)});save()}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1800)}
+function moveTo(id,k){ZONES.forEach(z=>st.z[z]=st.z[z].filter(x=>x!==id));st.z[k].push(id);render();save();const el=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);if(el)el.focus()}
+document.addEventListener("click",e=>{
+ const b=e.target.closest(".ed");if(!b)return;const s=b.parentElement.querySelector(".txt");
+ s.contentEditable="true";s.focus();const r=document.createRange();r.selectNodeContents(s);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)});
+document.addEventListener("focusout",e=>{const s=e.target;if(s.classList&&s.classList.contains("txt")&&s.isContentEditable){s.contentEditable="false";const id=s.closest(".card").dataset.id;const v=s.textContent.trim();if(v)st.t[id]=v;else s.textContent=st.t[id];save()}});
+document.addEventListener("keydown",e=>{
+ const s=e.target;
+ if(s.classList&&s.classList.contains("txt")&&s.isContentEditable){if(e.key==="Enter"){e.preventDefault();s.blur()}return}
+ if(!(s.classList&&s.classList.contains("card")))return;
+ const id=s.dataset.id;
+ if(/^[0-9]$/.test(e.key)){e.preventDefault();moveTo(id,"r"+(e.key==="0"?10:+e.key))}
+ else if(e.key==="d"||e.key==="D"){e.preventDefault();moveTo(id,"bin")}
+ else if(e.key==="p"||e.key==="P"){e.preventDefault();moveTo(id,"pool")}
+});
+$("add").addEventListener("click",()=>{const id="c"+Date.now();st.t[id]="New card";st.z.pool.push(id);render();save();const c=document.querySelector(`.card[data-id="${id}"]`);c.querySelector(".ed").click()});
+let armed=false;
+$("reset").addEventListener("click",e=>{
+ if(!armed){armed=true;e.target.textContent="Tap again to start over";setTimeout(()=>{armed=false;e.target.textContent="Start over"},2500);return}
+ armed=false;e.target.textContent="Start over";const t=st.title;st=fresh();st.title=t;st.who=whoEl.value;render();save();toast("All cards back to the start")});
+$("copy").addEventListener("click",async()=>{
+ const who=whoEl.value.trim();const L=rankLines();
+ let txt=(who?who+" — ":"")+titleEl.textContent.trim()+"\n";
+ txt+=L.length?L.map(l=>`${l.r}. ${l.cards.join(" = ")}${l.cards.length>1?" (tie)":""}`).join("\n"):"(nothing ranked yet)";
+ if(st.z.bin.length)txt+="\nDiscarded: "+st.z.bin.map(id=>st.t[id]).join("; ");
+ if(st.z.pool.length)txt+="\nNot placed: "+st.z.pool.map(id=>st.t[id]).join("; ");
+ try{await navigator.clipboard.writeText(txt);toast("Ranking copied")}catch(e){toast("Copy was blocked by the browser")}});
+whoEl.addEventListener("input",save);titleEl.addEventListener("input",save);
+titleEl.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();titleEl.blur()}});
+render();
+if(window.Sortable)ZONES.forEach(k=>Sortable.create(zoneEl(k),{group:"cards",animation:150,ghostClass:"ghost",chosenClass:"chosen",filter:".ed,.txt[contenteditable=true]",preventOnFilter:false,onEnd:readDom}));
+const peersEl=$("peers"),dot=$("dot"),sub=$("livesub");
+const OFF="Live sync isn't available in this view. In a call, share your screen so others can watch you rank.";
+function drawPeers(ps){
+ const others=ps.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.board);
+ if(!others.length){peersEl.innerHTML="";sub.textContent="You're live. Anyone else ranking on this page appears here as they move cards.";return}
+ sub.textContent=others.length+(others.length===1?" other person is":" other people are")+" ranking now.";
+ peersEl.innerHTML=others.map((p,k)=>{const b=p.presence.board,name=b.who?String(b.who):"Person "+(k+1);
+  const rows=Array.isArray(b.rows)?b.rows.slice(0,10):[],bin=Array.isArray(b.bin)?b.bin.slice(0,20):[];
+  return `<div class="peer"><b>${esc(name)}${p.guest?" (guest)":""}</b>${rows.length?rows.map(r=>`<p><span class="r">${esc(r.r)}</span>${esc((Array.isArray(r.c)?r.c:[]).join(" = "))}</p>`).join(""):"<p>Nothing ranked yet</p>"}${bin.length?`<p class="x">✕ ${esc(bin.join("; "))}</p>`:""}${b.left?`<p class="sub">${esc(b.left)} still to place</p>`:""}</div>`}).join("");
+}
+if(window.claude&&claude.use){$("live").hidden=false;claude.use("room").then(r=>{
+ if(!r){sub.textContent=OFF;return}
+ room=r;share();
+ r.onConnection(c=>{dot.classList.toggle("on",c);if(c&&!peersEl.children.length)sub.textContent="You're live. Anyone else ranking on this page appears here as they move cards."},()=>{dot.classList.remove("on");sub.textContent=OFF});
+ r.onPeers(ch=>drawPeers(ch.peers),()=>{});
+}).catch(()=>{sub.textContent=OFF})}
+else sub.textContent=OFF;
+}
+</script>
+</body>
+</html>
