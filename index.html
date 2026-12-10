@@ -88,7 +88,7 @@ body.watch .chip{font-size:15px}
  <button id="reset">Start over</button>
 </div>
 </div>
-<p class="lead">Rank your motivations for learning: drag cards from the right into the rows, row 1 is what motivates you most. Several cards in one row are a tie. Cards that don't feel like you go in Discard.</p>
+<p class="lead">Rank your motivations for learning: drag cards from the right into the rows, row 1 is what motivates you most. Several cards in one row are a tie. Cards that don't feel like you go in Discard. Your card moves are recorded for this research.</p>
 <div class="wrap">
  <main>
   <h2>Ranking</h2>
@@ -137,18 +137,22 @@ rowsEl.innerHTML=Array.from({length:NROWS},(_,i)=>`<div class="row"><div class="
 const zoneEl=k=>document.querySelector(`[data-z="${k}"]`);
 const cardHtml=id=>`<div class="card" tabindex="0" data-id="${esc(id)}"><button class="ed" aria-label="Edit card">✎</button><span class="txt">${esc(st.t[id])}</span></div>`;
 function render(){ZONES.forEach(k=>{zoneEl(k).innerHTML=st.z[k].filter(id=>id in st.t).map(cardHtml).join("")})}
-let room=null;
+let room=null,dbc=null;const logQ=[];const SID=Math.random().toString(36).slice(2,12);
+const zname=k=>k==="pool"?"to place":k==="bin"?"discard":"row "+k.slice(1);
+function snap(){const o={};ZONES.forEach(k=>{if(st.z[k].length)o[zname(k)]=st.z[k].map(id=>st.t[id])});return o}
+function logMove(action,id,from,to){if(WATCH)return;logQ.push({session:SID,who:whoEl.value.trim().slice(0,40)||null,action,card:id&&st.t[id]?String(st.t[id]).slice(0,120):null,from_zone:from?zname(from):null,to_zone:to?zname(to):null,board:snap()});flushLog()}
+function flushLog(){if(!dbc||!logQ.length)return;const rows=logQ.splice(0,logQ.length);dbc.from("moves").insert(rows).then(({error})=>{if(error)console.warn("log",error.message)}).catch(()=>{})}
 function rankLines(){const out=[];let any=false;for(let i=1;i<=NROWS;i++){const ids=st.z["r"+i];if(ids.length){any=true;out.push({r:i,cards:ids.map(id=>st.t[id])})}}return out}
 function save(){st.title=titleEl.textContent.trim()||T0;st.who=whoEl.value;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}share()}
 function share(){if(!room)return;const cut=s=>String(s).slice(0,80);
  room.presence({board:{who:cut(whoEl.value.trim()),rows:rankLines().map(l=>({r:l.r,c:l.cards.map(cut)})),bin:st.z.bin.map(id=>cut(st.t[id])),left:st.z.pool.length}}).catch(()=>{})}
 function readDom(){ZONES.forEach(k=>{st.z[k]=[...zoneEl(k).children].map(c=>c.dataset.id).filter(Boolean)});save()}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1800)}
-function moveTo(id,k){ZONES.forEach(z=>st.z[z]=st.z[z].filter(x=>x!==id));st.z[k].push(id);render();save();const el=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);if(el)el.focus()}
+function moveTo(id,k){const fr=ZONES.find(z=>st.z[z].includes(id));ZONES.forEach(z=>st.z[z]=st.z[z].filter(x=>x!==id));st.z[k].push(id);render();save();logMove("move",id,fr,k);const el=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);if(el)el.focus()}
 document.addEventListener("click",e=>{
  const b=e.target.closest(".ed");if(!b)return;const s=b.parentElement.querySelector(".txt");
  s.contentEditable="true";s.focus();const r=document.createRange();r.selectNodeContents(s);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)});
-document.addEventListener("focusout",e=>{const s=e.target;if(s.classList&&s.classList.contains("txt")&&s.isContentEditable){s.contentEditable="false";const id=s.closest(".card").dataset.id;const v=s.textContent.trim();if(v)st.t[id]=v;else s.textContent=st.t[id];save()}});
+document.addEventListener("focusout",e=>{const s=e.target;if(s.classList&&s.classList.contains("txt")&&s.isContentEditable){s.contentEditable="false";const id=s.closest(".card").dataset.id;const v=s.textContent.trim();const old=st.t[id];if(v)st.t[id]=v;else s.textContent=st.t[id];save();if(v&&v!==old)logMove("edit: was "+String(old).slice(0,80),id,null,null)}});
 document.addEventListener("keydown",e=>{
  const s=e.target;
  if(s.classList&&s.classList.contains("txt")&&s.isContentEditable){if(e.key==="Enter"){e.preventDefault();s.blur()}return}
@@ -158,11 +162,11 @@ document.addEventListener("keydown",e=>{
  else if(e.key==="d"||e.key==="D"){e.preventDefault();moveTo(id,"bin")}
  else if(e.key==="p"||e.key==="P"){e.preventDefault();moveTo(id,"pool")}
 });
-$("add").addEventListener("click",()=>{const id="c"+Date.now();st.t[id]="New card";st.z.pool.push(id);render();save();const c=document.querySelector(`.card[data-id="${id}"]`);c.querySelector(".ed").click()});
+$("add").addEventListener("click",()=>{const id="c"+Date.now();st.t[id]="New card";st.z.pool.push(id);render();save();logMove("add",id,null,"pool");const c=document.querySelector(`.card[data-id="${id}"]`);c.querySelector(".ed").click()});
 let armed=false;
 $("reset").addEventListener("click",e=>{
  if(!armed){armed=true;e.target.textContent="Tap again to start over";setTimeout(()=>{armed=false;e.target.textContent="Start over"},2500);return}
- armed=false;e.target.textContent="Start over";const t=st.title;st=fresh();st.title=t;st.who=whoEl.value;render();save();toast("All cards back to the start")});
+ armed=false;e.target.textContent="Start over";const t=st.title;st=fresh();st.title=t;st.who=whoEl.value;render();save();logMove("start over",null,null,null);toast("All cards back to the start")});
 $("copy").addEventListener("click",async()=>{
  const who=whoEl.value.trim();const L=rankLines();
  let txt=(who?who+" — ":"")+titleEl.textContent.trim()+"\n";
@@ -173,7 +177,7 @@ $("copy").addEventListener("click",async()=>{
 whoEl.addEventListener("input",save);titleEl.addEventListener("input",save);
 titleEl.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();titleEl.blur()}});
 render();
-if(window.Sortable)ZONES.forEach(k=>Sortable.create(zoneEl(k),{group:"cards",animation:150,ghostClass:"ghost",chosenClass:"chosen",filter:".ed,.txt[contenteditable=true]",preventOnFilter:false,onEnd:readDom}));
+if(window.Sortable)ZONES.forEach(k=>Sortable.create(zoneEl(k),{group:"cards",animation:150,ghostClass:"ghost",chosenClass:"chosen",filter:".ed,.txt[contenteditable=true]",preventOnFilter:false,onEnd:ev=>{readDom();if(ev.from!==ev.to||ev.oldIndex!==ev.newIndex)logMove("move",ev.item.dataset.id,ev.from.dataset.z,ev.to.dataset.z)}}));
 const peersEl=$("peers"),dot=$("dot"),sub=$("livesub");
 const OFF="Live sync isn't available in this view. In a call, share your screen so others can watch you rank.";
 let showPeers=true;
@@ -199,6 +203,7 @@ else if(SB_URL&&SB_KEY){
  sc.onerror=()=>{sub.textContent=OFF};
  sc.onload=()=>{try{
   const cli=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  dbc=cli;if(!WATCH){logMove("opened",null,null,null)}flushLog();
   const me=(WATCH?"w-":"p-")+Math.random().toString(36).slice(2,10);
   const ch=cli.channel("cardrank-main",{config:{presence:{key:me}}});
   let last=null,timer=null;
