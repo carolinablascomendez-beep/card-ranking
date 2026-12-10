@@ -64,6 +64,10 @@ h2{font:600 14px Nunito,sans-serif;margin:0 0 6px}
 .dot.on{background:var(--acc)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
+body.watch main,body.watch .side>section:not(#live),body.watch .bar,body.watch .lead{display:none}
+body.watch .wrap{grid-template-columns:minmax(0,1fr)}
+body.watch #peers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+body.watch .peer p{font-size:17px}
 @media(prefers-reduced-motion:reduce){.toast,.card{transition:none}}
 @media(max-width:600px){.card{width:calc(50% - 4px)}.row .card{width:calc(50% - 3px)}.row{grid-template-columns:34px minmax(0,1fr)}}
 </style>
@@ -108,6 +112,9 @@ h2{font:600 14px Nunito,sans-serif;margin:0 0 6px}
 <script>
 {
 const START=["Feeling more confident","Doing my current job better","Personal growth","Because it's required","Curiosity about the topic","Mastering a skill","Learning together with others","Staying relevant in my job","Gaining a qualification or a certificate","Promotion or career progression"];
+const SB_URL="https://ghiabcuyowzveuzkdxil.supabase.co",SB_KEY="sb_publishable_L2_Zpi9mr0CH4LrFiTviXw_WeDBJCBF";
+const WATCH=location.hash==="#watch";addEventListener("hashchange",()=>location.reload());
+if(WATCH)document.body.classList.add("watch");
 const NROWS=10,KEY="cardrank.v2",T0="What motivates you to learn in a professional setting?";
 const ZONES=["pool",...Array.from({length:NROWS},(_,i)=>"r"+(i+1)),"bin"];
 function fresh(){const t={},z={};ZONES.forEach(k=>z[k]=[]);START.forEach((s,i)=>{t["c"+i]=s;z.pool.push("c"+i)});return{t,z,title:T0,who:""}}
@@ -164,9 +171,11 @@ render();
 if(window.Sortable)ZONES.forEach(k=>Sortable.create(zoneEl(k),{group:"cards",animation:150,ghostClass:"ghost",chosenClass:"chosen",filter:".ed,.txt[contenteditable=true]",preventOnFilter:false,onEnd:readDom}));
 const peersEl=$("peers"),dot=$("dot"),sub=$("livesub");
 const OFF="Live sync isn't available in this view. In a call, share your screen so others can watch you rank.";
+let showPeers=true;
 function drawPeers(ps){
+ if(!showPeers)return;
  const others=ps.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.board);
- if(!others.length){peersEl.innerHTML="";sub.textContent="You're live. Anyone else ranking on this page appears here as they move cards.";return}
+ if(!others.length){peersEl.innerHTML="";sub.textContent=WATCH?"Live. Waiting for someone to open the link and start ranking…":"You're live. Anyone else ranking on this page appears here as they move cards.";return}
  sub.textContent=others.length+(others.length===1?" other person is":" other people are")+" ranking now.";
  peersEl.innerHTML=others.map((p,k)=>{const b=p.presence.board,name=b.who?String(b.who):"Person "+(k+1);
   const rows=Array.isArray(b.rows)?b.rows.slice(0,10):[],bin=Array.isArray(b.bin)?b.bin.slice(0,20):[];
@@ -178,6 +187,24 @@ if(window.claude&&claude.use){$("live").hidden=false;claude.use("room").then(r=>
  r.onConnection(c=>{dot.classList.toggle("on",c);if(c&&!peersEl.children.length)sub.textContent="You're live. Anyone else ranking on this page appears here as they move cards."},()=>{dot.classList.remove("on");sub.textContent=OFF});
  r.onPeers(ch=>drawPeers(ch.peers),()=>{});
 }).catch(()=>{sub.textContent=OFF})}
+else if(SB_URL&&SB_KEY){
+ $("live").hidden=false;sub.textContent="Connecting…";showPeers=WATCH;
+ const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js";
+ sc.onerror=()=>{sub.textContent=OFF};
+ sc.onload=()=>{try{
+  const cli=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const me=(WATCH?"w-":"p-")+Math.random().toString(36).slice(2,10);
+  const ch=cli.channel("cardrank-main",{config:{presence:{key:me}}});
+  let last=null,timer=null;
+  const adapter={presence(p){last=p.board;if(!timer)timer=setTimeout(()=>{timer=null;ch.track({board:last}).catch(()=>{})},250);return Promise.resolve()}};
+  const draw=()=>{const st2=ch.presenceState(),ps=[];for(const k in st2){if(k===me||!Array.isArray(st2[k]))continue;const m=st2[k][st2[k].length-1];if(m&&m.board)ps.push({presence:{board:m.board},sameTab:false,kind:"viewer",guest:false})}drawPeers(ps)};
+  ch.on("presence",{event:"sync"},draw);
+  ch.subscribe(status=>{
+   if(status==="SUBSCRIBED"){dot.classList.add("on");if(WATCH){draw()}else{room=adapter;share();sub.textContent="Live: the interviewer can see your board as you move the cards."}}
+   else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){dot.classList.remove("on");sub.textContent="Live connection lost. Reload the page to reconnect."}});
+ }catch(e){sub.textContent=OFF}};
+ document.head.appendChild(sc);
+}
 else sub.textContent=OFF;
 }
 </script>
