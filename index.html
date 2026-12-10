@@ -56,7 +56,12 @@ h2{font:600 14px Nunito,sans-serif;margin:0 0 6px}
 .side>section{margin-bottom:16px}
 .sub{font-size:14px;color:var(--mute);margin:0 0 10px}
 .peer{background:var(--slip);border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:14px}
-.peer b{display:block;margin-bottom:4px}
+.peer b{display:block;margin-bottom:8px}
+.prow{display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px;align-items:start;margin-bottom:5px}
+.prow .r{padding-top:4px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font:600 13px/1.3 Nunito,sans-serif}
+.bin2 .chip{opacity:.6;text-decoration:line-through;text-decoration-color:var(--bin)}
 .peer p{margin:2px 0;font:400 15px/1.4 Nunito,sans-serif}
 .peer .r{color:var(--acc);font:600 13px Nunito,sans-serif;margin-right:6px}
 .peer .x{color:var(--bin)}
@@ -67,7 +72,7 @@ h2{font:600 14px Nunito,sans-serif;margin:0 0 6px}
 body.watch main,body.watch .side>section:not(#live),body.watch .bar,body.watch .lead{display:none}
 body.watch .wrap{grid-template-columns:minmax(0,1fr)}
 body.watch #peers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
-body.watch .peer p{font-size:17px}
+body.watch .chip{font-size:15px}
 @media(prefers-reduced-motion:reduce){.toast,.card{transition:none}}
 @media(max-width:600px){.card{width:calc(50% - 4px)}.row .card{width:calc(50% - 3px)}.row{grid-template-columns:34px minmax(0,1fr)}}
 </style>
@@ -175,11 +180,12 @@ let showPeers=true;
 function drawPeers(ps){
  if(!showPeers)return;
  const others=ps.filter(p=>!p.sameTab&&p.kind==="viewer"&&p.presence&&p.presence.board);
- if(!others.length){peersEl.innerHTML="";sub.textContent=WATCH?"Live. Waiting for someone to open the link and start ranking…":"You're live. Anyone else ranking on this page appears here as they move cards.";return}
+ if(!others.length){peersEl.innerHTML="";sub.textContent=WATCH?"Live. Waiting for someone to open the link and start ranking…":"You're live: everyone on this page sees your board as you move cards. Other people's boards appear here.";return}
  sub.textContent=others.length+(others.length===1?" other person is":" other people are")+" ranking now.";
  peersEl.innerHTML=others.map((p,k)=>{const b=p.presence.board,name=b.who?String(b.who):"Person "+(k+1);
   const rows=Array.isArray(b.rows)?b.rows.slice(0,10):[],bin=Array.isArray(b.bin)?b.bin.slice(0,20):[];
-  return `<div class="peer"><b>${esc(name)}${p.guest?" (guest)":""}</b>${rows.length?rows.map(r=>`<p><span class="r">${esc(r.r)}</span>${esc((Array.isArray(r.c)?r.c:[]).join(" = "))}</p>`).join(""):"<p>Nothing ranked yet</p>"}${bin.length?`<p class="x">✕ ${esc(bin.join("; "))}</p>`:""}${b.left?`<p class="sub">${esc(b.left)} still to place</p>`:""}</div>`}).join("");
+  const chips=a=>(Array.isArray(a)?a:[]).slice(0,12).map(t=>`<span class="chip">${esc(t)}</span>`).join("");
+  return `<div class="peer"><b>${esc(name)}${p.guest?" (guest)":""}</b>${rows.length?rows.map(r=>`<div class="prow"><span class="r">${esc(r.r)}</span><div class="chips">${chips(r.c)}</div></div>`).join(""):"<p>Nothing ranked yet</p>"}${bin.length?`<div class="prow"><span class="r x">✕</span><div class="chips bin2">${chips(bin)}</div></div>`:""}${b.left?`<p class="sub">${esc(b.left)} still to place</p>`:""}</div>`}).join("");
 }
 if(window.claude&&claude.use){$("live").hidden=false;claude.use("room").then(r=>{
  if(!r){sub.textContent=OFF;return}
@@ -188,7 +194,7 @@ if(window.claude&&claude.use){$("live").hidden=false;claude.use("room").then(r=>
  r.onPeers(ch=>drawPeers(ch.peers),()=>{});
 }).catch(()=>{sub.textContent=OFF})}
 else if(SB_URL&&SB_KEY){
- $("live").hidden=false;sub.textContent="Connecting…";showPeers=WATCH;
+ $("live").hidden=false;sub.textContent="Connecting…";showPeers=true;
  const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js";
  sc.onerror=()=>{sub.textContent=OFF};
  sc.onload=()=>{try{
@@ -200,7 +206,7 @@ else if(SB_URL&&SB_KEY){
   const draw=()=>{const st2=ch.presenceState(),ps=[];for(const k in st2){if(k===me||!Array.isArray(st2[k]))continue;const m=st2[k][st2[k].length-1];if(m&&m.board)ps.push({presence:{board:m.board},sameTab:false,kind:"viewer",guest:false})}drawPeers(ps)};
   ch.on("presence",{event:"sync"},draw);
   ch.subscribe(status=>{
-   if(status==="SUBSCRIBED"){dot.classList.add("on");if(WATCH){draw()}else{room=adapter;share();sub.textContent="Live: the interviewer can see your board as you move the cards."}}
+   if(status==="SUBSCRIBED"){dot.classList.add("on");if(WATCH){draw()}else{room=adapter;share();draw()}}
    else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){dot.classList.remove("on");sub.textContent="Live connection lost. Reload the page to reconnect."}});
  }catch(e){sub.textContent=OFF}};
  document.head.appendChild(sc);
